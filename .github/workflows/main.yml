@@ -1,0 +1,60 @@
+name: TIME BUDDIES APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Find and extract TIME BUDDIES ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: TIME BUDDIES ZIP not found"
+            exit 1
+          fi
+          mkdir project
+          unzip -q "$ZIP" -d project
+
+      - name: Install dependencies
+        working-directory: project
+        run: npm install
+
+      - name: Create Android project
+        working-directory: project
+        run: npx cap add android
+
+      - name: Sync TIME BUDDIES
+        working-directory: project
+        run: npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: project/android
+        run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TIME-BUDDIES-APK
+          path: project/android/app/build/outputs/apk/debug/app-debug.apk
